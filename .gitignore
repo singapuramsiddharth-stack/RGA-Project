@@ -4,3 +4,6 @@ myenv/
 __pycache__/
 *.pyc
 .streamlit/secrets.toml
+.venv312/
+.vscode/
+qdrant_db/
