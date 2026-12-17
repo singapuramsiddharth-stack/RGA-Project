@@ -1,0 +1,8 @@
+langchain
+langchain-cohere
+langchain-docling[local]
+langchain-text-splitters
+sentence-transformers
+langchain-huggingface
+qdrant-client
+langchain-qdrant
