@@ -7,27 +7,36 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 
 # 1. Load Gemini API Key
 load_dotenv()
-os.environ["GOOGLE_API_KEY"] = os.getenv("GEMINI_API_KEY", "")
+_api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY", "")
+os.environ["GOOGLE_API_KEY"] = _api_key
 
 st.set_page_config(page_title="Hybrid RAG Assistant", page_icon="🤖")
 st.title("🤖 Qdrant Hybrid RAG Assistant")
-st.caption("Pre-built Qdrant DB (Dense + BM25) + Gemini 2.5 Flash")
+st.caption("Pre-built Qdrant DB (Dense + BM25) + Gemini 2.0 Flash")
 
-# 2. Connect to the downloaded qdrant_db folder
+# 2. Load retriever — cached so the QdrantClient is opened exactly once
 @st.cache_resource
 def load_retriever():
+    from qdrant_client import QdrantClient
     dense_embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
     sparse_embeddings = FastEmbedSparse(model_name="Qdrant/bm25")
-    return QdrantVectorStore.from_existing_collection(
+    # force_disable_check_same_thread prevents the lock from being re-acquired
+    # on Streamlit reruns within the same process
+    client = QdrantClient(path="./qdrant_db", force_disable_check_same_thread=True)
+    return QdrantVectorStore(
+        client=client,
+        collection_name="company_policy",
         embedding=dense_embeddings,
         sparse_embedding=sparse_embeddings,
-        path="./qdrant_db",
-        collection_name="company_policy",
         retrieval_mode=RetrievalMode.HYBRID,
     )
 
+@st.cache_resource
+def load_llm():
+    return ChatGoogleGenerativeAI(model="gemini-2.0-flash", temperature=0)
+
 qdrant = load_retriever()
-llm = ChatGoogleGenerativeAI(model="gemini-3.5-flash", temperature=0)
+llm = load_llm()
 
 # 3. Ask Question & Display Answer
 query = st.text_input(
